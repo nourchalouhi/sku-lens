@@ -1,8 +1,8 @@
 const express = require("express");
 const cors = require("cors");
 
-const products = require("./products.json");
-const marketPrices = require("./market-prices.json");
+const products = require("./data/products.json");
+const marketPrices = require("./data/market-prices.json");
 
 const app = express();
 const PORT = 5050;

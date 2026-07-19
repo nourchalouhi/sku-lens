@@ -30,13 +30,6 @@
 
   /**
    * Determines whether text looks like a product SKU.
-   *
-   * We require:
-   * - 4 to 40 characters
-   * - letters and numbers
-   * - optional hyphens, underscores, dots or slashes
-   * - at least one letter
-   * - at least one number
    */
   function looksLikeSku(value) {
     if (!value || value.length < 4 || value.length > 40) {
@@ -74,7 +67,6 @@
 
     const cleanedText = rawText.trim();
 
-    // Avoid reading an entire table, page or large container.
     if (!cleanedText || cleanedText.length > 100) {
       return null;
     }
@@ -92,6 +84,9 @@
     return null;
   }
 
+  /**
+   * Creates the tooltip element once and adds it to the page.
+   */
   function createTooltip() {
     tooltip = document.createElement("div");
     tooltip.id = "sku-lens-tooltip";
@@ -99,7 +94,7 @@
     Object.assign(tooltip.style, {
       position: "fixed",
       display: "none",
-      width: "330px",
+      width: "360px",
       padding: "14px",
       background: "#ffffff",
       color: "#111827",
@@ -124,6 +119,9 @@
     document.documentElement.appendChild(tooltip);
   }
 
+  /**
+   * Prevents product data from being interpreted as HTML.
+   */
   function escapeHtml(value) {
     return String(value)
       .replaceAll("&", "&amp;")
@@ -133,6 +131,9 @@
       .replaceAll("'", "&#039;");
   }
 
+  /**
+   * Formats a number as Australian currency.
+   */
   function formatMoney(value) {
     if (typeof value !== "number") {
       return "Not available";
@@ -140,14 +141,20 @@
 
     return new Intl.NumberFormat("en-AU", {
       style: "currency",
-      currency: "AUD"
+      currency: "AUD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     }).format(value);
   }
 
+  /**
+   * Positions the tooltip near the mouse without allowing it
+   * to leave the visible browser window.
+   */
   function positionTooltip(mouseX, mouseY) {
     const spacing = 16;
-    const tooltipWidth = 330;
-    const estimatedHeight = 230;
+    const tooltipWidth = 360;
+    const estimatedHeight = 420;
 
     let left = mouseX + spacing;
     let top = mouseY + spacing;
@@ -164,6 +171,9 @@
     tooltip.style.top = `${Math.max(spacing, top)}px`;
   }
 
+  /**
+   * Displays a temporary loading state while the API request runs.
+   */
   function showLoadingTooltip(sku, mouseX, mouseY) {
     tooltip.innerHTML = `
       <div style="
@@ -196,12 +206,20 @@
     tooltip.style.display = "block";
   }
 
-  function showProductTooltip(product, mouseX, mouseY) {
-    const safeSku = escapeHtml(product.sku);
-    const safeName = escapeHtml(product.name || "Unknown product");
-    const safeBrand = escapeHtml(product.brand || "Unknown");
-    const safeSource = escapeHtml(product.source || "Unknown");
-    const safeUrl = escapeHtml(product.url || "");
+  /**
+   * Displays product and market pricing intelligence.
+   */
+  function showProductTooltip(intelligence, mouseX, mouseY) {
+    const product = intelligence.product;
+    const market = intelligence.market;
+
+    const safeSku = escapeHtml(intelligence.sku);
+    const safeName = escapeHtml(
+      product?.name || "Product details unavailable"
+    );
+    const safeBrand = escapeHtml(product?.brand || "Unknown");
+    const safeSource = escapeHtml(product?.source || "Unknown");
+    const safeUrl = escapeHtml(product?.url || "");
 
     tooltip.innerHTML = `
       <div style="
@@ -237,7 +255,7 @@
           font-size:11px;
           font-weight:600;
         ">
-          Match found
+          Intelligence found
         </span>
       </div>
 
@@ -263,6 +281,7 @@
           <div style="color:#6b7280; font-size:11px;">
             Brand
           </div>
+
           <div style="margin-top:2px; font-weight:600;">
             ${safeBrand}
           </div>
@@ -274,11 +293,96 @@
           background:#f9fafb;
         ">
           <div style="color:#6b7280; font-size:11px;">
-            Test list price
+            List price
           </div>
+
           <div style="margin-top:2px; font-weight:700;">
-            ${formatMoney(product.listPrice)}
+            ${formatMoney(product?.listPrice)}
           </div>
+        </div>
+      </div>
+
+      <div style="
+        margin-top:14px;
+        padding-top:12px;
+        border-top:1px solid #e5e7eb;
+      ">
+        <div style="
+          font-size:11px;
+          color:#6b7280;
+          text-transform:uppercase;
+          letter-spacing:0.08em;
+          margin-bottom:8px;
+        ">
+          Market pricing
+        </div>
+
+        <div style="
+          display:grid;
+          grid-template-columns:1fr 1fr 1fr;
+          gap:8px;
+        ">
+          <div style="
+            padding:9px;
+            border-radius:9px;
+            background:#f9fafb;
+          ">
+            <div style="color:#6b7280; font-size:10px;">
+              Lowest
+            </div>
+
+            <div style="
+              margin-top:3px;
+              font-size:12px;
+              font-weight:700;
+            ">
+              ${formatMoney(market?.lowestPrice)}
+            </div>
+          </div>
+
+          <div style="
+            padding:9px;
+            border-radius:9px;
+            background:#f9fafb;
+          ">
+            <div style="color:#6b7280; font-size:10px;">
+              Average
+            </div>
+
+            <div style="
+              margin-top:3px;
+              font-size:12px;
+              font-weight:700;
+            ">
+              ${formatMoney(market?.averagePrice)}
+            </div>
+          </div>
+
+          <div style="
+            padding:9px;
+            border-radius:9px;
+            background:#f9fafb;
+          ">
+            <div style="color:#6b7280; font-size:10px;">
+              Highest
+            </div>
+
+            <div style="
+              margin-top:3px;
+              font-size:12px;
+              font-weight:700;
+            ">
+              ${formatMoney(market?.highestPrice)}
+            </div>
+          </div>
+        </div>
+
+        <div style="
+          margin-top:8px;
+          color:#6b7280;
+          font-size:11px;
+        ">
+          Based on ${market?.resultCount || 0} market result(s)
         </div>
       </div>
 
@@ -316,6 +420,9 @@
     tooltip.style.display = "block";
   }
 
+  /**
+   * Displays a message when no product intelligence is found.
+   */
   function showNotFoundTooltip(sku, mouseX, mouseY) {
     const encodedSku = encodeURIComponent(sku);
     const safeSku = escapeHtml(sku);
@@ -349,12 +456,12 @@
           font-size:11px;
           font-weight:600;
         ">
-          No internal match
+          No match
         </span>
       </div>
 
       <div style="margin-top:12px; color:#4b5563;">
-        This SKU is not yet stored in the SKU Lens database.
+        No product intelligence was found for this SKU.
       </div>
 
       <a
@@ -377,6 +484,9 @@
     tooltip.style.display = "block";
   }
 
+  /**
+   * Hides the tooltip and cancels the active API request.
+   */
   function hideTooltip() {
     clearTimeout(hoverTimer);
 
@@ -393,7 +503,10 @@
     }
   }
 
-  function getCachedProduct(sku) {
+  /**
+   * Returns cached SKU intelligence when it is still valid.
+   */
+  function getCachedIntelligence(sku) {
     const cached = skuCache.get(sku);
 
     if (!cached) {
@@ -408,28 +521,34 @@
       return undefined;
     }
 
-    return cached.product;
+    return cached.intelligence;
   }
 
-  function cacheProduct(sku, product) {
+  /**
+   * Stores SKU intelligence in memory.
+   */
+  function cacheIntelligence(sku, intelligence) {
     skuCache.set(sku, {
-      product,
+      intelligence,
       timestamp: Date.now()
     });
   }
 
+  /**
+   * Requests SKU intelligence from the backend.
+   */
   async function lookupSku(sku) {
-    const cachedProduct = getCachedProduct(sku);
+    const cachedIntelligence = getCachedIntelligence(sku);
 
-    if (cachedProduct !== undefined) {
-      return cachedProduct;
+    if (cachedIntelligence !== undefined) {
+      return cachedIntelligence;
     }
 
     activeRequestController?.abort();
     activeRequestController = new AbortController();
 
     const response = await fetch(
-      `${API_BASE_URL}/api/sku/${encodeURIComponent(sku)}`,
+      `${API_BASE_URL}/api/intelligence/${encodeURIComponent(sku)}`,
       {
         method: "GET",
         headers: {
@@ -440,20 +559,26 @@
     );
 
     if (response.status === 404) {
-      cacheProduct(sku, null);
+      cacheIntelligence(sku, null);
       return null;
     }
 
     if (!response.ok) {
-      throw new Error(`SKU lookup failed: ${response.status}`);
+      throw new Error(
+        `SKU intelligence lookup failed: ${response.status}`
+      );
     }
 
-    const product = await response.json();
-    cacheProduct(sku, product);
+    const intelligence = await response.json();
 
-    return product;
+    cacheIntelligence(sku, intelligence);
+
+    return intelligence;
   }
 
+  /**
+   * Handles a valid SKU hover.
+   */
   async function handleSkuHover(element, event) {
     const sku = extractSkuFromElement(element);
 
@@ -470,15 +595,14 @@
     showLoadingTooltip(sku, mouseX, mouseY);
 
     try {
-      const product = await lookupSku(sku);
+      const intelligence = await lookupSku(sku);
 
-      // Ignore stale responses if the user moved to another SKU.
       if (currentTarget !== element || currentSku !== sku) {
         return;
       }
 
-      if (product?.found) {
-        showProductTooltip(product, mouseX, mouseY);
+      if (intelligence?.found) {
+        showProductTooltip(intelligence, mouseX, mouseY);
       } else {
         showNotFoundTooltip(sku, mouseX, mouseY);
       }
@@ -488,7 +612,19 @@
       }
 
       console.error("SKU Lens lookup error:", error);
-      hideTooltip();
+
+      tooltip.innerHTML = `
+        <strong>SKU Lens error</strong>
+
+        <div style="margin-top:8px; color:#6b7280;">
+          The backend could not be reached.
+        </div>
+      `;
+
+      positionTooltip(mouseX, mouseY);
+      tooltip.style.display = "block";
+    } finally {
+      activeRequestController = null;
     }
   }
 
@@ -529,14 +665,14 @@
 
       if (
         nextElement instanceof Node &&
-        tooltip.contains(nextElement)
+        tooltip?.contains(nextElement)
       ) {
         return;
       }
 
       if (currentTarget === element) {
         setTimeout(() => {
-          if (!tooltip.matches(":hover")) {
+          if (!tooltip?.matches(":hover")) {
             hideTooltip();
           }
         }, 150);
