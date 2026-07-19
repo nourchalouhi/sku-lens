@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "SKU Lens",
+  "version": "0.2.0",
+  "description": "Hover over product SKUs to view pricing intelligence.",
+  "host_permissions": [
+    "http://localhost:5050/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "P65095-B21": [
+    {
+      "retailer": "Technology Retailer A",
+      "title": "HPE ProLiant DL360 Gen12",
+      "price": 210500,
+      "currency": "AUD",
+      "url": "https://example.com/product-a",
+      "capturedAt": "2026-07-15T10:00:00.000Z"
+    },
+    {
+      "retailer": "Technology Retailer B",
+      "title": "HPE ProLiant DL360 Gen12 Server",
+      "price": 218500,
+      "currency": "AUD",
+      "url": "https://example.com/product-b",
+      "capturedAt": "2026-07-15T10:00:00.000Z"
+    },
+    {
+      "retailer": "Technology Retailer C",
+      "title": "HPE DL360 Gen12",
+      "price": 226000,
+      "currency": "AUD",
+      "url": "https://example.com/product-c",
+      "capturedAt": "2026-07-15T10:00:00.000Z"
+    }
+  ],
+  "ABC123": [
+    {
+      "retailer": "Laptop Retailer A",
+      "title": "Dell Latitude Test Laptop",
+      "price": 1799,
+      "currency": "AUD",
+      "url": "https://example.com/laptop-a",
+      "capturedAt": "2026-07-15T10:00:00.000Z"
+    },
+    {
+      "retailer": "Laptop Retailer B",
+      "title": "Dell Latitude Test Laptop",
+      "price": 1899,
+      "currency": "AUD",
+      "url": "https://example.com/laptop-b",
+      "capturedAt": "2026-07-15T10:00:00.000Z"
+    },
+    {
+      "retailer": "Laptop Retailer C",
+      "title": "Dell Latitude Test Laptop",
+      "price": 1999,
+      "currency": "AUD",
+      "url": "https://example.com/laptop-c",
+      "capturedAt": "2026-07-15T10:00:00.000Z"
+    }
+  ]
+}

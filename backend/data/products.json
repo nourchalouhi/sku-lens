@@ -1,0 +1,16 @@
+{
+  "P65095-B21": {
+    "name": "HPE ProLiant DL360 Gen12",
+    "brand": "HPE",
+    "listPrice": 216000,
+    "source": "Internal test price list",
+    "url": "https://www.hpe.com"
+  },
+  "ABC123": {
+    "name": "Dell Latitude Test Laptop",
+    "brand": "Dell",
+    "listPrice": 1899,
+    "source": "Internal test price list",
+    "url": "https://www.dell.com"
+  }
+}
