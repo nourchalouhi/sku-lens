@@ -226,3 +226,619 @@ Next Development Phase
 
 The next milestone is to implement the browser extension. The extension will execute as a content script within supported webpages, identify SKU text as the user hovers over it, send the detected SKU to the backend API, and render a professional hover card containing product intelligence. Initially this card will display information from the temporary JSON dataset, but it is designed to evolve into a rich interface incorporating live market pricing, internal quote history, supplier availability, pricing trends, and AI-generated sales recommendations.
 
+
+
+══════════════════════════════════════════════════════════════════════
+
+SKU Lens — Development Journal (Day 2)
+
+Today I developed the first working browser-extension interface for SKU Lens and connected it to the Node.js backend. This transformed the project from a standalone API into an interactive client-server application capable of recognising product SKUs on webpages and displaying product intelligence directly beside the user’s cursor.
+
+The primary objective was to establish the complete communication flow between a webpage, the Chrome extension, and the Express backend.
+
+The resulting application flow became:
+
+Webpage
+        │
+        ▼
+Chrome Content Script
+        │
+        ▼
+SKU Detection
+        │
+        ▼
+HTTP Request to Backend
+        │
+        ▼
+Product Lookup
+        │
+        ▼
+JSON Response
+        │
+        ▼
+Interactive Hover Tooltip
+
+⸻
+
+Chrome Extension Structure
+
+A dedicated extension directory was created to contain the browser-extension files.
+
+sku-lens/
+│
+├── backend/
+├── extension/
+│   ├── manifest.json
+│   └── content.js
+├── test/
+└── package.json
+
+The manifest.json file defines the extension’s configuration, permissions, content scripts, and supported webpage access.
+
+The content.js file executes inside webpages. Its responsibilities include:
+
+* Monitoring text displayed on the page.
+* Recognising strings that resemble valid SKUs.
+* Detecting when the user hovers over SKU text.
+* Sending the SKU to the backend API.
+* Receiving structured product information.
+* Displaying the result in a custom tooltip.
+* Removing or repositioning the tooltip when appropriate.
+
+⸻
+
+SKU Detection
+
+The extension scans webpage text for SKU-like patterns.
+
+An example SKU is:
+
+P65095-B21
+
+The extension must distinguish meaningful product identifiers from ordinary words and numbers. Detected values are normalised before being sent to the backend so that formatting differences do not prevent valid products from being found.
+
+Normalisation includes:
+
+* Removing unnecessary spaces.
+* Converting text to uppercase.
+* Replacing typographic dashes with standard hyphens.
+* Keeping SKU matching consistent between the frontend and backend.
+
+For example:
+
+" p65095–b21 "
+
+becomes:
+
+"P65095-B21"
+
+⸻
+
+Connecting the Extension to the Backend
+
+The content script communicates with the Express backend using an HTTP request.
+
+For example:
+
+GET http://localhost:5050/api/sku/P65095-B21
+
+The backend searches products.json and returns product information in JSON format.
+
+The extension reads that response and dynamically creates a tooltip containing information such as:
+
+* Product name
+* Brand
+* List price
+* Data source
+* Product link
+
+This confirmed that the browser extension and backend could communicate successfully as separate components.
+
+⸻
+
+Tooltip Interface
+
+A custom hover card was implemented entirely through JavaScript.
+
+The tooltip is positioned near the detected SKU and is designed to remain inside the visible browser window. Its position is recalculated based on the cursor and viewport dimensions so that it does not appear beyond the edge of the screen.
+
+The tooltip also includes visual styling and structured information rather than displaying raw JSON.
+
+This establishes the extension as the presentation layer of SKU Lens. The browser extension does not contain confidential supplier logic or credentials. It simply requests information from the backend and renders the response for the user.
+
+⸻
+
+Caching
+
+A lightweight caching strategy was introduced in the content script.
+
+When a SKU has already been requested, its response can be stored temporarily and reused rather than immediately contacting the backend again.
+
+The process becomes:
+
+First hover
+        │
+        ▼
+Request backend data
+        │
+        ▼
+Store response in cache
+
+Later hover over same SKU
+        │
+        ▼
+Read cached response
+
+Caching improves responsiveness and reduces unnecessary requests. This will become increasingly important when SKU Lens begins communicating with external supplier APIs, market-search services, and databases.
+
+⸻
+
+Error Handling
+
+The extension was designed to fail gracefully.
+
+Possible failure conditions include:
+
+* The backend is not running.
+* The requested SKU does not exist.
+* The backend returns an error.
+* The response is malformed.
+* Network communication fails.
+
+Rather than allowing the extension to crash, the tooltip displays a useful error or not-found message.
+
+This is important because browser extensions operate inside third-party webpages and must avoid disrupting the page even when the backend is unavailable.
+
+⸻
+
+Local Test Environment
+
+A simple test webpage was created inside the test directory.
+
+It contains example SKUs such as:
+
+P65095-B21
+
+The page can be served locally using:
+
+python3 -m http.server 8000 --directory test
+
+It can then be opened at:
+
+http://localhost:8000
+
+This provides a controlled environment for testing hover detection without relying on an external quoting application.
+
+The Chrome extension is loaded through Chrome’s extension management page using the “Load unpacked” option and selecting the extension directory.
+
+⸻
+
+Development Result
+
+At the end of Day 2, SKU Lens could:
+
+1. Run an Express backend on port 5050.
+2. Read product information from products.json.
+3. Detect a SKU displayed on a webpage.
+4. Send the SKU from the browser extension to the backend.
+5. Receive a structured JSON response.
+6. Display product information inside a hover tooltip.
+7. Reuse cached responses.
+8. Handle unavailable or unknown products without crashing.
+
+The project had now progressed beyond a backend prototype into a working full-stack interaction between a browser client and a server.
+
+⸻
+
+Next Development Phase
+
+The next phase would expand the backend response beyond basic product details.
+
+The planned intelligence response would combine:
+
+* Product information
+* List pricing
+* Online market prices
+* Lowest market price
+* Average market price
+* Highest market price
+* Supplier stock status
+* Source links
+
+The architecture would also be refactored into separate routes, controllers, services, providers, utilities, and data files to prevent server.js from becoming a single large application file.
+
+
+══════════════════════════════════════════════════════════════════════
+
+SKU Lens — Development Journal (Day 3)
+
+Today I refactored the SKU Lens backend into a modular architecture and implemented the first market-provider system. This was an important transition from an early prototype into a structure that can support multiple supplier integrations, market sources, databases, and business rules without placing all application logic inside server.js.
+
+The previous backend stored route handling, SKU normalisation, product lookup, market-price calculations, and response construction in one file.
+
+Although this worked for the initial prototype, it would become difficult to maintain as more features were introduced.
+
+The application was reorganised into:
+
+backend/
+│
+├── controllers/
+│   └── skuController.js
+│
+├── data/
+│   ├── products.json
+│   └── market-prices.json
+│
+├── routes/
+│   └── skuRoutes.js
+│
+├── services/
+│   ├── marketService.js
+│   ├── pricingService.js
+│   └── marketProviders/
+│       ├── staticProvider.js
+│       ├── scorptecProvider.js
+│       └── mwaveProvider.js
+│
+├── utils/
+│
+└── server.js
+
+Each layer now has a more specific responsibility.
+
+⸻
+
+Routes
+
+skuRoutes.js defines the available SKU-related API endpoints.
+
+The current routes are:
+
+GET /api/sku/:sku
+
+and:
+
+GET /api/intelligence/:sku
+
+The routes do not perform product lookups or pricing calculations themselves. They direct incoming requests to the appropriate controller function.
+
+This keeps URL definitions separate from business logic.
+
+⸻
+
+Controller Layer
+
+skuController.js is responsible for processing incoming requests and constructing HTTP responses.
+
+Its responsibilities include:
+
+* Reading the SKU route parameter.
+* Normalising the SKU.
+* Looking up product information.
+* Calling the market-intelligence service.
+* Returning successful JSON responses.
+* Returning 404 responses when no intelligence is available.
+* Returning 500 responses when unexpected errors occur.
+
+The controller acts as the connection between the HTTP route and the application’s internal service layer.
+
+⸻
+
+Service Layer
+
+marketService.js contains the market-intelligence business logic.
+
+Rather than reading one JSON file directly, the service now asks multiple market providers for pricing results.
+
+The process is:
+
+Incoming intelligence request
+        │
+        ▼
+SKU Controller
+        │
+        ▼
+Market Service
+        │
+        ├── Static Provider
+        ├── Scorptec Provider
+        └── Mwave Provider
+        │
+        ▼
+Merge Results
+        │
+        ▼
+Remove Duplicates
+        │
+        ▼
+Calculate Statistics
+        │
+        ▼
+Return Market Intelligence
+
+This design means that the controller does not need to know how prices are collected.
+
+It only requests market intelligence from the service.
+
+⸻
+
+Provider Architecture
+
+A marketProviders directory was introduced.
+
+Each provider exposes a function that accepts a SKU and returns an array of results in a consistent format.
+
+A standard result can contain:
+
+{
+  "seller": "Mwave",
+  "price": 218500,
+  "stock": "Available",
+  "url": "https://www.mwave.com.au",
+  "provider": "mwave"
+}
+
+Using a consistent provider response shape allows the market service to combine results from different sources without requiring special handling for each supplier.
+
+⸻
+
+Static Provider
+
+staticProvider.js reads the existing market-prices.json file.
+
+This provider acts as the initial fallback source while live external integrations are still being developed.
+
+It converts locally stored records into the common provider result format.
+
+The static provider is useful for:
+
+* Local development
+* Predictable testing
+* Demonstrations
+* Fallback data
+* Developing the user interface without requiring internet access
+
+⸻
+
+Mock Scorptec and Mwave Providers
+
+Mock providers were created for Scorptec and Mwave.
+
+These providers currently contain test product records rather than accessing the real websites.
+
+For the test SKU:
+
+P65095-B21
+
+the providers return simulated prices and stock information.
+
+The purpose of these mock providers is not to provide real pricing yet. Their purpose is to verify that the provider architecture can:
+
+* Query multiple sources.
+* Run providers concurrently.
+* Combine their results.
+* Continue operating if one provider fails.
+* Calculate statistics across all returned records.
+
+Once live integrations are introduced, the internal implementation of these files can be replaced without changing the route, controller, extension, or API response format.
+
+⸻
+
+Concurrent Provider Requests
+
+The provider requests are executed using:
+
+Promise.all()
+
+This allows independent providers to run at approximately the same time rather than waiting for one provider to finish before starting the next.
+
+Conceptually:
+
+Sequential execution:
+
+Provider A → wait → Provider B → wait → Provider C
+
+Concurrent execution:
+
+Provider A ┐
+Provider B ├── run together
+Provider C ┘
+
+Concurrent requests reduce the overall response time, especially when future providers communicate with external websites and supplier APIs.
+
+⸻
+
+Provider Failure Isolation
+
+Each provider is executed through a protected wrapper.
+
+If a provider throws an error, the error is logged and that provider returns an empty result set.
+
+The remaining providers can still complete successfully.
+
+For example:
+
+Scorptec provider fails
+        │
+        ▼
+Log error
+        │
+        ▼
+Return []
+        │
+        ▼
+Continue using Static and Mwave results
+
+This improves resilience because one unavailable supplier should not prevent the entire intelligence endpoint from responding.
+
+⸻
+
+Duplicate Removal
+
+Results from multiple providers may occasionally represent the same seller and price.
+
+A Map is used to remove duplicate records based on a generated key containing the seller and price.
+
+For example:
+
+Scorptec-214900
+
+This prevents identical results from affecting the calculated average or appearing repeatedly in the extension.
+
+⸻
+
+Market Statistics
+
+After provider results are collected, the service calculates:
+
+* Lowest price
+* Average price
+* Highest price
+* Number of valid price results
+
+Invalid values are excluded before performing calculations.
+
+For the current test data, the intelligence endpoint returned five combined price results and correctly calculated the market summary.
+
+⸻
+
+Intelligence Endpoint
+
+The completed endpoint is:
+
+GET /api/intelligence/P65095-B21
+
+It now returns a response containing both product and market information.
+
+The result includes:
+
+* Normalised SKU
+* Product name
+* Brand
+* List price
+* Product source
+* Product URL
+* Lowest market price
+* Average market price
+* Highest market price
+* Result count
+* Individual provider results
+
+The endpoint was tested successfully and returned results from:
+
+* Static local data
+* Mock Scorptec provider
+* Mock Mwave provider
+
+⸻
+
+Simplifying server.js
+
+server.js was reduced to its core infrastructure responsibilities:
+
+* Creating the Express application.
+* Enabling CORS.
+* Enabling JSON request parsing.
+* Registering the SKU routes.
+* Providing the health endpoint.
+* Providing a fallback 404 response.
+* Starting the server on port 5050.
+
+This results in a cleaner application entry point and makes the backend easier to understand.
+
+⸻
+
+Git Milestones
+
+Git is being used to preserve stable stages of the project.
+
+The early repository contained the initial backend and browser extension.
+
+A later milestone introduced the SKU intelligence endpoint.
+
+The provider architecture represents another significant feature milestone and can be committed using:
+
+git add .
+
+git commit -m "feat: add modular market provider architecture"
+
+This creates a recoverable point before introducing live external-provider integrations.
+
+⸻
+
+GitHub Copilot Project Instructions
+
+A project-specific file was created at:
+
+.github/copilot-instructions.md
+
+This file documents:
+
+* Build and development commands
+* Project architecture
+* SKU-normalisation rules
+* API response conventions
+* Caching behaviour
+* Data formats
+* Currency formatting
+* Security requirements
+* Testing procedures
+
+These instructions help future Copilot sessions understand the codebase before suggesting modifications.
+
+No additional MCP servers were configured at this stage because the priority remains completing the core product before expanding the development toolchain.
+
+⸻
+
+Development Result
+
+At the end of Day 3, SKU Lens had:
+
+1. A working Chrome extension.
+2. A functioning Express backend.
+3. Dedicated routes and controllers.
+4. A reusable market service.
+5. A provider-based market architecture.
+6. Static, Scorptec, and Mwave providers.
+7. Concurrent provider execution.
+8. Provider-level error isolation.
+9. Duplicate-result removal.
+10. Lowest, average, and highest price calculations.
+11. A combined product-intelligence endpoint.
+12. Project-specific Copilot instructions.
+13. Git version control with a clean milestone structure.
+
+The application now has a foundation that can support real online market integrations without requiring major changes to the browser extension or controller layer.
+
+⸻
+
+Next Development Phase
+
+The next phase is to replace one mock provider with a live data source.
+
+The expected flow will be:
+
+SKU
+        │
+        ▼
+Provider
+        │
+        ▼
+HTTP Request
+        │
+        ▼
+External Product Page or API
+        │
+        ▼
+Parse Product Information
+        │
+        ▼
+Normalise Provider Result
+        │
+        ▼
+Market Service
+        │
+        ▼
+Extension Tooltip
+
+Before accessing a live retailer, the backend will introduce a reusable HTTP client and an HTML parser. This will centralise network behaviour and make it easier to implement timeout handling, HTTP status validation, redirects, headers, caching, and consistent error handling across providers.
