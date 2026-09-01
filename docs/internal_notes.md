@@ -842,3 +842,280 @@ Market Service
 Extension Tooltip
 
 Before accessing a live retailer, the backend will introduce a reusable HTTP client and an HTML parser. This will centralise network behaviour and make it easier to implement timeout handling, HTTP status validation, redirects, headers, caching, and consistent error handling across providers.
+
+══════════════════════════════════════════════════════════════════════
+
+SKU Lens — Development Journal (Day 4)
+
+Today I prepared the SKU Lens backend for its first live external market integration by introducing reusable HTTP and HTML-parsing infrastructure.
+
+Until this stage, the market-provider architecture was functioning with local static data and mock Scorptec and Mwave providers. The next requirement is allowing providers to retrieve and interpret real external product information.
+
+Rather than placing network and parsing logic directly inside individual providers, two reusable services were introduced:
+
+backend/services/httpClient.js
+backend/services/htmlParser.js
+
+This maintains the separation of concerns established during the backend refactor.
+
+⸻
+
+Reusable HTTP Client
+
+httpClient.js provides a centralised mechanism for retrieving external web content.
+
+It uses Node.js fetch functionality and includes support for:
+
+* GET requests
+* Request headers
+* Redirect handling
+* HTTP status validation
+* Request timeouts
+* AbortController
+* HTML text responses
+
+Centralising HTTP behaviour means future providers do not each need to implement their own networking infrastructure.
+
+The intended architecture is:
+
+Provider
+    │
+    ▼
+httpClient.js
+    │
+    ▼
+External Website
+    │
+    ▼
+HTML Response
+    │
+    ▼
+Provider
+
+A dedicated test file was created:
+
+test/httpClientTest.js
+
+The HTTP client was tested against example.com and successfully retrieved HTML content.
+
+The test returned:
+
+Request successful
+HTML length: 559
+
+This verified that the reusable network layer is functioning.
+
+⸻
+
+HTML Parsing with Cheerio
+
+The Cheerio package was introduced to parse HTML returned by external websites.
+
+Cheerio loads raw HTML and allows elements to be queried using CSS-style selectors.
+
+A reusable parser module was created:
+
+backend/services/htmlParser.js
+
+The module includes functionality for:
+
+* Loading HTML.
+* Cleaning extracted text.
+* Converting formatted price strings into numeric values.
+
+For example:
+
+"$218,500.00"
+
+can be converted into:
+
+218500
+
+This is important because market calculations require numeric values rather than formatted display strings.
+
+⸻
+
+Parser Testing
+
+A dedicated parser test was created:
+
+test/htmlParserTest.js
+
+The test HTML contained:
+
+HPE ProLiant DL360 Gen12
+
+and:
+
+$218,500.00
+
+The parser successfully returned:
+
+{
+  name: 'HPE ProLiant DL360 Gen12',
+  price: 218500
+}
+
+This verified the complete local parsing flow before connecting it to a real provider.
+
+⸻
+
+Node.js Compatibility
+
+Installing Cheerio revealed a Node.js engine compatibility warning.
+
+The existing environment was running:
+
+Node v20.13.1
+
+while the installed Cheerio version required:
+
+Node >= 20.18.1
+
+The existing Node executable was:
+
+/usr/local/bin/node
+
+and was not managed by Homebrew.
+
+Node 20.20.2 was installed using Homebrew.
+
+The Homebrew installation is located at:
+
+/opt/homebrew/opt/node@20/bin/node
+
+The shell PATH was updated so that the Homebrew installation takes priority.
+
+The final environment was verified as:
+
+Node v20.20.2
+npm 10.8.2
+
+This resolved the runtime-version mismatch.
+
+⸻
+
+API Verification
+
+After the environment changes, the Express backend was verified through the health endpoint:
+
+GET /api/health
+
+The server returned a successful response identifying itself as the SKU Lens API.
+
+The full intelligence endpoint was also tested:
+
+GET /api/intelligence/P65095-B21
+
+The endpoint successfully returned:
+
+* Product information.
+* Three static market records.
+* Mock Scorptec pricing.
+* Mock Mwave pricing.
+* Lowest market price.
+* Average market price.
+* Highest market price.
+* Result count.
+
+The returned statistics were:
+
+Lowest: 210500
+Average: 217680
+Highest: 226000
+Results: 5
+
+This confirms that the modular intelligence pipeline remains functional after introducing the new HTTP and parsing infrastructure.
+
+⸻
+
+Current Architecture
+
+The backend now has the following conceptual flow:
+
+Express Server
+        │
+        ▼
+Routes
+        │
+        ▼
+Controllers
+        │
+        ▼
+Services
+        │
+        ├── Pricing Service
+        ├── Market Service
+        ├── HTTP Client
+        └── HTML Parser
+                │
+                ▼
+        Market Providers
+                │
+                ├── Static
+                ├── Scorptec
+                └── Mwave
+
+The HTTP client and HTML parser are reusable infrastructure that can support multiple future providers.
+
+⸻
+
+Development Result
+
+At the end of Day 4, SKU Lens has:
+
+1. A working Express API.
+2. A working Chrome-extension client.
+3. Modular routes, controllers, and services.
+4. A provider-based market architecture.
+5. Concurrent provider execution.
+6. Provider failure isolation.
+7. Market-price aggregation and statistics.
+8. A reusable HTTP client.
+9. HTTP timeout support.
+10. HTTP status validation.
+11. A reusable Cheerio HTML parser.
+12. Text-cleaning utilities.
+13. Price-parsing utilities.
+14. Dedicated HTTP-client and parser tests.
+15. Node.js v20.20.2 configured as the active runtime.
+16. A verified health endpoint.
+17. A verified end-to-end intelligence endpoint.
+
+⸻
+
+Next Development Phase
+
+The next milestone is to replace one mock market provider with the first live integration.
+
+Before implementing the provider, the external source must be inspected to determine how its product data is delivered.
+
+Possible approaches include:
+
+* Server-rendered HTML.
+* A public or documented API.
+* An underlying JSON endpoint.
+* Dynamically rendered browser content.
+
+Once the data source is understood, the provider can use the shared HTTP client and parsing infrastructure to return a normalised SKU Lens market result.
+
+The goal is to preserve the existing architecture:
+
+SKU
+    ↓
+Provider
+    ↓
+HTTP Client
+    ↓
+External Data Source
+    ↓
+Parser
+    ↓
+Normalised Result
+    ↓
+Market Service
+    ↓
+Intelligence API
+    ↓
+Browser Extension
+
